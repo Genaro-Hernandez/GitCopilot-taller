@@ -1,0 +1,43 @@
+services:
+  # ── FastAPI backend ──────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: jwt-api:latest
+    container_name: jwt_api
+    # Expose only within the Docker network (not to the host)
+    expose:
+      - "8000"
+    environment:
+      # Generate a strong key: python -c "import secrets; print(secrets.token_hex(32))"
+      - SECRET_KEY=change-this-secret-key-in-production
+      - ACCESS_TOKEN_EXPIRE_SECONDS=300
+      - REFRESH_TOKEN_EXPIRE_SECONDS=86400
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── React frontend (nginx) ───────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: jwt-frontend:latest
+    container_name: jwt_frontend
+    ports:
+      - "80:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
